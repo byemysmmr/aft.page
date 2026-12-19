@@ -52,6 +52,36 @@
   .kbtn:hover{background:#000;}
   .obtn[disabled],.kbtn[disabled]{opacity:.35;pointer-events:none;}
 
+  /* 캐릭터 고르기 */
+  .chars{position:relative;}
+  .chbtn{display:inline-flex;align-items:center;gap:8px;height:34px;max-width:190px;padding:0 9px 0 11px;border:1px solid var(--line-2);border-radius:6px;background:#fff;cursor:pointer;font-size:12.5px;}
+  .chbtn:hover,.chbtn[aria-expanded="true"]{border-color:var(--ink-3);}
+  .chbtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .chbtn svg{flex:none;color:var(--ink-3);}
+  .cdot{display:inline-block;width:8px;height:8px;border-radius:2px;flex:none;background:#c8372d;}
+  .chmenu{position:absolute;left:0;top:calc(100% + 6px);width:310px;max-width:calc(100vw - 20px);background:#fff;border:1px solid var(--line);border-radius:10px;
+    box-shadow:0 14px 34px -10px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.05);padding:6px;z-index:40;}
+  .chlist{max-height:min(55vh,420px);overflow-y:auto;display:flex;flex-direction:column;gap:2px;}
+  .chit{display:flex;align-items:center;gap:10px;padding:8px 6px 8px 10px;border-radius:7px;cursor:pointer;min-height:48px;}
+  .chit:hover{background:#f6f6f7;}
+  .chit.on{background:#efeff1;}
+  .chit .cdot{align-self:flex-start;margin-top:6px;}
+  .chit .tx{flex:1;min-width:0;}
+  .chit b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chit small{display:block;font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chit .now{flex:none;height:21px;padding:0 8px;border:1px solid var(--line-2);border-radius:99px;font-size:11px;color:var(--ink-2);display:inline-flex;align-items:center;background:#fff;}
+  .chit .acts{display:flex;flex:none;visibility:hidden;}
+  .chit:hover .acts{visibility:visible;}
+  .chmenu .sepl{height:1px;background:var(--line);margin:6px 4px;}
+  .chnew{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:9px 10px;border-radius:7px;cursor:pointer;font-size:13px;color:#333;text-align:left;}
+  .chnew:hover{background:#f6f6f7;}
+  .chnew i{width:18px;height:18px;flex:none;border:1px dashed #b9b9be;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;color:#777;font-size:13px;line-height:1;}
+  .chedit{display:grid;grid-template-columns:30px 1fr;gap:8px;align-items:center;padding:4px 8px 6px;font-size:12px;color:#555;}
+  .chedit .ti{height:30px;font-size:12.5px;}
+  .sw{display:flex;flex-wrap:wrap;gap:7px;padding:2px 0;}
+  .sw button{width:18px;height:18px;border-radius:4px;border:0;cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);}
+  .sw button[aria-pressed="true"]{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--ink);}
+
   /* ================= 본문: 왼쪽 패널 + 작업 공간 ================= */
   .app{position:fixed;inset:var(--top-h) 0 0 0;display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);}
   .side{overflow-y:auto;overflow-x:hidden;border-right:1px solid var(--line);background:#fff;padding:6px 8px 60px;scrollbar-width:thin;scrollbar-color:#9a9a9a transparent;}
@@ -216,6 +246,12 @@
     <span class="word"><span>PROFILE PAGE</span></span>
     <span class="pill" id="pillCount">블록 0개</span>
     <i class="vr"></i>
+    <div class="chars" id="chars">
+      <button class="chbtn" type="button" id="chBtn" aria-haspopup="true" aria-expanded="false" title="캐릭터 바꾸기">
+        <i class="cdot" id="chDot"></i><span id="chName">이름 없음</span>
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3"><path d="m2.5 3.8 2.5 2.5 2.5-2.5"/></svg></button>
+      <div class="chmenu" id="chMenu" hidden></div>
+    </div>
     <button class="icon" type="button" id="bUndo" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3 2.5 6l3 3"/><path d="M2.5 6h7a4 4 0 0 1 0 8H7"/></svg></button>
     <button class="icon" type="button" id="bRedo" title="다시 하기 (Ctrl+Shift+Z)" aria-label="다시 하기">
@@ -257,7 +293,9 @@
      새 블록 종류를 더하려면 newBlock() · blockHtml() · blockPanel() 에 갈래 하나씩.
    ============================================================ */
 var $ = function(id){ return document.getElementById(id); };
-var KEY = 'profile-page-v1', UIKEY = 'profile-page-ui-v1';
+var UIKEY = 'profile-page-ui-v1';
+var IDX_KEY = 'profile-pages-v2', PAGE_KEY = 'profile-page-v2:', OLD_KEY = 'profile-page-v1';   // 목록 · 캐릭터별 페이지 · 예전(한 장) 판
+var PALETTE = ['#c8372d','#2f6bff','#2e9b5f','#d48a1c','#8a4fd1','#e0679a','#1f1f1f','#9a9a9a'];
 var SC = 2;   // 그림 칸 캔버스 해상도 배율 (저장 배율 2배까지 선명하게)
 var FONTS = {
   pretendard:{ name:'프리텐다드', css:"'Pretendard',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" },
@@ -433,20 +471,34 @@ function setVal(p, raw){
 }
 
 /* ---------------- 설정 저장 · 되돌리기 ---------------- */
+/* 캐릭터 목록: IDX = { cur:지금 캐릭터 id, list:[{ id, color, group(분류), name, t(마지막 수정) }] }
+   캐릭터마다 페이지 설정을 따로 저장하고, 그림 파일은 함께 쓰는 IndexedDB 에 둔다 */
+var IDX = { cur:null, list:[] };
 var saveT = 0;
-function save(){
-  clearTimeout(saveT);
-  saveT = setTimeout(function(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('설정을 저장하지 못했어요', 1); } }, 250);
+function curItem(){ return byId(IDX.list, IDX.cur); }
+function writeIdx(){ try{ localStorage.setItem(IDX_KEY, JSON.stringify(IDX)); }catch(e){} }
+function flushSave(){
+  clearTimeout(saveT); saveT = 0;
+  var it = curItem(); if(!it) return;
+  try{
+    localStorage.setItem(PAGE_KEY + it.id, JSON.stringify(S));
+    it.name = S.title.text.trim(); it.t = Date.now(); writeIdx();
+  }catch(e){ toast('저장 공간이 모자라서 저장하지 못했어요', 1); }
 }
-var hist = [], hi = -1, commitT = 0;
+function save(){ clearTimeout(saveT); saveT = setTimeout(flushSave, 250); }
+window.addEventListener('pagehide', function(){ if(saveT) flushSave(); });
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden' && saveT) flushSave(); });
+
+var hist = [], hi = -1, commitT = 0, HIST = {};   // 되돌리기 기록은 캐릭터마다 따로
 function commit(){
   clearTimeout(commitT);
   var s = JSON.stringify(S);
   if(hi >= 0 && hist[hi] === s) return;
+  var changed = hi >= 0;
   hist = hist.slice(0, hi + 1); hist.push(s);
   if(hist.length > 100) hist.shift();
   hi = hist.length - 1;
-  undoUi(); save();
+  undoUi(); if(changed) save();
 }
 function commitSoon(){ clearTimeout(commitT); commitT = setTimeout(commit, 700); }
 function goHist(n){
@@ -623,7 +675,7 @@ function renderPage(){
   h += '</div>';
   pg.innerHTML = h;
   [].forEach.call(pg.querySelectorAll('.slot'), drawSlot);
-  sizeBoard(); stats();
+  sizeBoard(); stats(); updateTrigger();
 }
 
 /* 그림 칸 하나 그리기 */
@@ -1075,22 +1127,164 @@ $('bReset').addEventListener('click', function(){
 });
 
 /* ---------------- 시작 ---------------- */
-function load(){
+function readPage(id){
   var d = null;
-  try{ d = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){}
-  if(d) S = adopt(d);
-  var ids = allImgIds(S);
+  try{ d = JSON.parse(localStorage.getItem(PAGE_KEY + id) || 'null'); }catch(e){}
+  return adopt(d);
+}
+function ensureImgs(st){
+  var ids = allImgIds(st).filter(function(id){ return !IMG[id]; });
   return Promise.all(ids.map(function(id){
     return blobGet(id).then(function(b){ return b ? loadImg(b).then(function(im){ IMG[id] = im; }) : null; }).catch(function(){});
   })).then(function(){
     // 파일을 못 찾은 칸은 비운다
-    [S.cover, S.avatar].concat(S.blocks.filter(function(b){ return b.type === 'image'; }))
-      .concat([].concat.apply([], S.blocks.filter(function(b){ return b.type === 'cards'; }).map(function(b){ return b.items; })))
+    [st.cover, st.avatar].concat(st.blocks.filter(function(b){ return b.type === 'image'; }))
+      .concat([].concat.apply([], st.blocks.filter(function(b){ return b.type === 'cards'; }).map(function(b){ return b.items; })))
       .forEach(function(o){ if(o.img.id && !IMG[o.img.id]) o.img = img0(); });
-    // 어디에도 안 쓰이는 그림 파일 정리
-    blobKeys().then(function(keys){ (keys || []).forEach(function(k){ if(ids.indexOf(k) < 0) blobDel(k); }); });
   });
 }
+function load(){
+  var idx = null;
+  try{ idx = JSON.parse(localStorage.getItem(IDX_KEY) || 'null'); }catch(e){}
+  if(idx && Array.isArray(idx.list)){
+    idx.list = idx.list.filter(function(it){ return it && typeof it.id === 'string'; }).map(function(it, i){
+      return { id:it.id, color:/^#[0-9a-f]{6}$/i.test(it.color) ? it.color : PALETTE[i % PALETTE.length],
+               group:typeof it.group === 'string' ? it.group : '', name:typeof it.name === 'string' ? it.name : '', t:+it.t || 0 };
+    });
+  }
+  if(!idx || !Array.isArray(idx.list) || !idx.list.length){
+    // 처음 열었거나, 한 장만 저장하던 예전 판에서 넘어온 경우: 그 페이지를 첫 캐릭터로
+    var old = null;
+    try{ old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null'); }catch(e){}
+    var st = adopt(old), id = nid('p');
+    idx = { cur:id, list:[{ id:id, color:PALETTE[0], group:'', name:st.title.text.trim(), t:Date.now() }] };
+    try{
+      localStorage.setItem(PAGE_KEY + id, JSON.stringify(st)); localStorage.setItem(IDX_KEY, JSON.stringify(idx));
+      if(old) localStorage.removeItem(OLD_KEY);
+    }catch(e){}
+  }
+  if(!byId(idx.list, idx.cur)) idx.cur = idx.list[0].id;
+  IDX = idx;
+  S = readPage(IDX.cur);
+  // 어느 캐릭터든 쓰고 있는 그림은 남기고, 아무도 안 쓰는 그림 파일만 정리
+  var used = [];
+  IDX.list.forEach(function(it){ used = used.concat(allImgIds(it.id === IDX.cur ? S : readPage(it.id))); });
+  return ensureImgs(S).then(function(){
+    blobKeys().then(function(keys){ (keys || []).forEach(function(k){ if(used.indexOf(k) < 0) blobDel(k); }); });
+  });
+}
+
+/* ---------------- 캐릭터 고르기 · 새로 만들기 · 복제 · 지우기 ---------------- */
+function stashHist(){ if(IDX.cur) HIST[IDX.cur] = { hist:hist, hi:hi }; }
+function takeHist(id){ var h = HIST[id]; hist = h ? h.hist : []; hi = h ? h.hi : -1; }
+function nameOf(it){ var n = it.id === IDX.cur ? S.title.text.trim() : it.name; return n || '이름 없음'; }
+function whenOf(t){
+  if(!t) return '';
+  var d = new Date(t), n = new Date();
+  return d.toDateString() === n.toDateString() ? '오늘 수정' : (d.getMonth() + 1) + '월 ' + d.getDate() + '일 수정';
+}
+function subOf(it){ return [it.group.trim(), whenOf(it.t)].filter(Boolean).join(' · '); }
+function updateTrigger(){
+  var it = curItem(); if(!it) return;
+  $('chDot').style.background = it.color; $('chName').textContent = nameOf(it);
+  var row = $('chMenu').querySelector('.chit.on b'); if(row) row.textContent = nameOf(it);
+}
+function renderChars(){
+  updateTrigger();
+  var m = $('chMenu'), cur = curItem(); if(m.hidden || !cur) return;
+  var h = '<div class="chlist">';
+  IDX.list.forEach(function(it){
+    var on = it.id === IDX.cur, sub = subOf(it);
+    h += '<div class="chit' + (on ? ' on' : '') + '" data-id="' + it.id + '"><i class="cdot" style="background:' + it.color + '"></i>' +
+         '<div class="tx"><b>' + esc(nameOf(it)) + '</b><small>' + esc(sub) + '</small></div>' + (on ? '<span class="now">편집 중</span>' : '') +
+         '<span class="acts"><button class="ib" type="button" data-ca="dup" title="복제">' + I.dup + '</button>' +
+         (IDX.list.length > 1 ? '<button class="ib" type="button" data-ca="del" title="지우기">' + I.del + '</button>' : '') + '</span></div>';
+  });
+  h += '</div><div class="sepl"></div><button class="chnew" type="button" data-ca="new"><i>+</i>새 캐릭터</button>';
+  h += '<div class="sepl"></div><div class="chedit"><span>분류</span><input class="ti" type="text" id="chGroup" value="' + esc(cur.group) + '" placeholder="세계관 등 (안 적어도 돼요)">' +
+       '<span>색</span><div class="sw">' + PALETTE.map(function(c){
+         return '<button type="button" data-ca="color" data-c="' + c + '" style="background:' + c + '" aria-pressed="' + (c === cur.color) + '" aria-label="' + c + '"></button>';
+       }).join('') + '</div></div>';
+  m.innerHTML = h;
+}
+function openMenu(){
+  // 좁은 화면에서 목록이 화면 밖으로 나가지 않도록 왼쪽 자리를 맞춘다
+  var m = $('chMenu'), vw = document.documentElement.clientWidth, br = $('chars').getBoundingClientRect(), w = Math.min(310, vw - 20);
+  m.style.width = w + 'px'; m.style.left = Math.min(0, vw - 10 - w - br.left) + 'px';
+  m.hidden = false; $('chBtn').setAttribute('aria-expanded', 'true'); renderChars();
+}
+function closeMenu(){ $('chMenu').hidden = true; $('chBtn').setAttribute('aria-expanded', 'false'); }
+function showPage(st, id){
+  IDX.cur = id; S = st; takeHist(id); writeIdx();
+  renderPanel(); renderPage(); commit(); undoUi();
+  $('work').scrollTop = 0;
+}
+function switchTo(id){
+  closeMenu();
+  if(id === IDX.cur || !byId(IDX.list, id)) return Promise.resolve();
+  commit(); if(saveT) flushSave(); stashHist();
+  var st = readPage(id);
+  return ensureImgs(st).then(function(){ showPage(st, id); });
+}
+/* 새 캐릭터: 지금 페이지의 틀(블록·항목 이름·모양)은 그대로 두고 내용만 비운다 */
+function blankFrom(src){
+  var st = adopt(JSON.parse(JSON.stringify(src)));
+  st.title.text = ''; st.cover.img = img0(); st.avatar.img = img0();
+  st.blocks.forEach(function(b){
+    if(b.type === 'props' || b.type === 'table') b.rows.forEach(function(r){ r.value = ''; });
+    else if(b.type === 'image') b.img = img0();
+    else if(b.type === 'cards') b.items.forEach(function(c){ c.title = ''; c.sub = ''; c.link = ''; c.img = img0(); });
+    else if(b.type === 'text') b.text = '';
+  });
+  return st;
+}
+function newChar(){
+  closeMenu(); commit(); if(saveT) flushSave(); stashHist();
+  var cur = curItem(), id = nid('p');
+  IDX.list.push({ id:id, color:PALETTE[IDX.list.length % PALETTE.length], group:cur ? cur.group : '', name:'', t:Date.now() });
+  showPage(blankFrom(S), id); flushSave();
+  openSection('title', true);
+  var ti = $('side').querySelector('input[data-p="title.text"]'); if(ti) ti.focus();
+  toast('새 캐릭터를 만들었어요 · 제목부터 적어 주세요');
+}
+function dupChar(id){
+  closeMenu(); commit(); if(saveT) flushSave(); stashHist();
+  var src = byId(IDX.list, id); if(!src) return;
+  var st = id === IDX.cur ? adopt(JSON.parse(JSON.stringify(S))) : readPage(id), nidp = nid('p');
+  IDX.list.splice(IDX.list.indexOf(src) + 1, 0, { id:nidp, color:src.color, group:src.group, name:st.title.text.trim(), t:Date.now() });
+  ensureImgs(st).then(function(){ showPage(st, nidp); flushSave(); toast('복제했어요 · 지금 복제본을 편집하고 있어요'); });
+}
+function delChar(id){
+  var it = byId(IDX.list, id); if(!it || IDX.list.length < 2) return;
+  if(!window.confirm('"' + nameOf(it) + '" 페이지를 지울까요?\n지운 페이지는 되살릴 수 없어요.')) return;
+  var nm = nameOf(it), i = IDX.list.indexOf(it), next = IDX.list[i + 1] || IDX.list[i - 1];
+  (id === IDX.cur ? switchTo(next.id) : Promise.resolve()).then(function(){
+    IDX.list.splice(IDX.list.indexOf(it), 1);
+    try{ localStorage.removeItem(PAGE_KEY + id); }catch(e){}
+    delete HIST[id]; writeIdx(); updateTrigger(); closeMenu();
+    toast('"' + nm + '" 페이지를 지웠어요');
+  });
+}
+$('chBtn').addEventListener('click', function(){ if($('chMenu').hidden){ if(saveT) flushSave(); openMenu(); } else closeMenu(); });
+document.addEventListener('pointerdown', function(e){ if(!$('chMenu').hidden && !(e.target.closest && e.target.closest('#chars'))) closeMenu(); });
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !$('chMenu').hidden){ closeMenu(); $('chBtn').focus(); } });
+$('chMenu').addEventListener('click', function(e){
+  var a = e.target.closest('[data-ca]'), row = e.target.closest('.chit');
+  if(a){
+    var act = a.getAttribute('data-ca');
+    if(act === 'new') newChar();
+    else if(act === 'dup' && row) dupChar(row.getAttribute('data-id'));
+    else if(act === 'del' && row) delChar(row.getAttribute('data-id'));
+    else if(act === 'color'){ curItem().color = a.getAttribute('data-c'); writeIdx(); renderChars(); }
+    return;
+  }
+  if(row) switchTo(row.getAttribute('data-id'));
+});
+$('chMenu').addEventListener('input', function(e){
+  if(e.target.id !== 'chGroup') return;
+  var it = curItem(); it.group = e.target.value; writeIdx();
+  var sm = $('chMenu').querySelector('.chit.on small'); if(sm) sm.textContent = subOf(it);
+});
 var lastW = 0;
 function onResize(){ var w = $('work').clientWidth; if(w !== lastW){ lastW = w; sizeBoard(); } }
 window.addEventListener('resize', onResize);
@@ -1099,7 +1293,7 @@ if(window.ResizeObserver){
   new ResizeObserver(function(){ sizeBoard(); stats(); }).observe(pg);
 }
 if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function(){ sizeBoard(); stats(); });
-load().then(function(){ renderPanel(); renderPage(); commit(); }, function(){ renderPanel(); renderPage(); commit(); });
+load().then(function(){ renderPanel(); renderPage(); commit(); updateTrigger(); }, function(){ renderPanel(); renderPage(); commit(); updateTrigger(); });
 })();
 </script>
 </body>
