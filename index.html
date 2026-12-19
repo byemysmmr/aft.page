@@ -218,8 +218,22 @@
 
   .pg .txt{font-size:calc(15px * var(--fs));line-height:1.75;white-space:pre-wrap;}
 
+  /* 바로 고치는 글 칸 */
+  .pg .ed{outline:none;}
+  .pg .props .v.ed{line-height:1.5;}
+  .pg.editing .ed{cursor:text;border-radius:3px;}
+  .pg.editing .ed:hover{background:rgba(47,107,255,.06);box-shadow:0 0 0 3px rgba(47,107,255,.06);}
+  .pg.editing .ed:focus{background:rgba(47,107,255,.07);box-shadow:0 0 0 2px rgba(47,107,255,.5);}
+  .pg.editing .ed.isempty::before{content:attr(data-ph);color:#bdbcb8;font-weight:400;pointer-events:none;}
+  /* 저장할 때: 빈 칸은 자리를 차지하지 않게 */
+  .pg:not(.editing) .ttl.isempty,.pg:not(.editing) .card .tx > .isempty,.pg:not(.editing) .card .tx.allempty,.pg:not(.editing) .txt.isempty{display:none;}
+  .pg:not(.editing) .card .t.isempty + .s{margin-top:0;}
+  .pg:not(.editing) .card .t.isempty + .s.isempty + .d{margin-top:0;}
+  .pg .card .d{min-height:1.54em;}
+
   /* 편집 중에만: 마우스를 올린 부분 표시 (저장할 때는 안 보임) */
   .pg.editing [data-sec]{cursor:pointer;}
+  .pg.editing [data-sec='title']:hover{outline:0;}
   .pg.editing [data-sec]:hover{outline:2px dashed rgba(47,107,255,.55);outline-offset:4px;}
   .pg.editing .cover-w[data-sec]:hover{outline-offset:-4px;}
   .pg.editing .slot.has{cursor:grab;}
@@ -517,7 +531,7 @@ $('bRedo').addEventListener('click', function(){ goHist(1); });
 document.addEventListener('keydown', function(e){
   if(!(e.ctrlKey || e.metaKey) || e.altKey) return;
   var t = e.target;
-  if(t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /^(text|number|search|url)$/.test(t.type)))) return;   // 글 칸은 브라우저 되돌리기
+  if(t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && /^(text|number|search|url)$/.test(t.type)))) return;   // 글 칸은 브라우저 되돌리기
   var k = (e.key || '').toLowerCase();
   if(k === 'z' && !e.shiftKey){ e.preventDefault(); goHist(-1); }
   else if((k === 'z' && e.shiftKey) || k === 'y'){ e.preventDefault(); goHist(1); }
@@ -612,17 +626,28 @@ function slotHtml(key, cls, style, ph){
   var o = slotOf(key), has = !!(o && o.img.id && IMG[o.img.id]);
   return '<div class="slot ' + cls + (has ? ' has' : ' empty') + '" data-slot="' + key + '" style="' + style + '"><canvas></canvas><span class="ph">' + ph + '</span></div>';
 }
+/* 미리보기에서 바로 고치는 글 칸. data-p 는 패널과 같은 주소, data-kind 는 보이는 모양이 원래 글과 다른 칸 */
+function ed(tag, cls, p, val, ph, kind, extra){
+  var empty = !String(val).trim();
+  return '<' + tag + ' class="ed ' + cls + (empty ? ' isempty' : '') + '" data-p="' + p + '" data-ph="' + ph + '"' + (kind ? ' data-kind="' + kind + '"' : '') +
+         ' contenteditable="true" spellcheck="false"' + (extra || '') + '>' + shown(val, kind) + '</' + tag + '>';
+}
+function shown(val, kind){
+  if(kind === 'tags' || kind === 'status')
+    return String(val).split(',').map(function(x){ return x.trim(); }).filter(Boolean).map(function(x){
+      return '<span class="tag' + (kind === 'status' ? ' round' : '') + '">' + esc(x) + '</span>';
+    }).join('');
+  if(kind === 'link') return esc(domainOf(val));
+  return esc(val);
+}
 function blockHtml(b){
   var cw = S.W - 2*S.pad, h = '', st = 'margin-top:' + b.mt + 'px;';
   if(b.type === 'props'){
     h = '<div class="blk props" data-sec="' + b.id + '" style="' + st + '--labw:' + b.labw + 'px">';
     b.rows.forEach(function(r){
-      var v = '';
-      if(r.kind === 'text'){ if(r.value.trim()) v = '<span class="tx">' + esc(r.value) + '</span>'; }
-      else r.value.split(',').map(function(x){ return x.trim(); }).filter(Boolean).forEach(function(x){
-        v += '<span class="tag' + (r.kind === 'status' ? ' round' : '') + '">' + esc(x) + '</span>';
-      });
-      h += '<div class="r"><div class="k">' + icon(r.icon, S.sub) + '<span>' + esc(r.label) + '</span></div><div class="v">' + v + '</div></div>';
+      var R = 'R:' + b.id + ':' + r.id + '.';
+      h += '<div class="r"><div class="k">' + icon(r.icon, S.sub) + ed('span', '', R + 'label', r.label, '항목 이름') + '</div>' +
+           ed('div', 'v', R + 'value', r.value, r.kind === 'text' ? '내용' : '쉼표(,)로 나눠요', r.kind === 'text' ? '' : r.kind) + '</div>';
     });
     return h + '</div>';
   }
@@ -637,23 +662,23 @@ function blockHtml(b){
     for(var i = 0; i < b.cols; i++) cols += (i ? ' ' + b.cgap + 'px' : '') + ' ' + b.labw + 'px minmax(0,1fr)';
     h = '<div class="blk tbl" data-sec="' + b.id + '" style="' + st + 'padding-left:' + b.indent + 'px;grid-template-columns:' + cols + '">';
     b.rows.forEach(function(r, j){
-      var c = 1 + (j % b.cols) * 3, row = Math.floor(j / b.cols) + 1;
-      h += '<div class="k" style="grid-area:' + row + '/' + c + '">' + esc(r.label) + '</div><div class="v" style="grid-area:' + row + '/' + (c + 1) + '">' + esc(r.value) + '</div>';
+      var c = 1 + (j % b.cols) * 3, row = Math.floor(j / b.cols) + 1, R = 'R:' + b.id + ':' + r.id + '.';
+      h += ed('div', 'k', R + 'label', r.label, '이름', '', ' style="grid-area:' + row + '/' + c + '"') +
+           ed('div', 'v', R + 'value', r.value, '내용', '', ' style="grid-area:' + row + '/' + (c + 1) + '"');
     });
     return h + '</div>';
   }
   if(b.type === 'cards'){
     h = '<div class="blk cards" data-sec="' + b.id + '" style="' + st + 'grid-template-columns:repeat(' + b.cols + ',minmax(0,1fr));gap:10px">';
     b.items.forEach(function(c){
-      var d = domainOf(c.link), tx = '';
-      if(c.title.trim()) tx += '<div class="t">' + esc(c.title) + '</div>';
-      if(c.sub.trim()) tx += '<div class="s">' + esc(c.sub) + '</div>';
-      if(d) tx += '<div class="d">' + esc(d) + '</div>';
-      h += '<div class="card">' + (b.th > 0 ? slotHtml(c.id, 'th', 'height:' + b.th + 'px', '그림') : '') + (tx ? '<div class="tx">' + tx + '</div>' : '') + '</div>';
+      var R = 'R:' + b.id + ':' + c.id + '.', all = !(c.title.trim() || c.sub.trim() || domainOf(c.link));
+      h += '<div class="card">' + (b.th > 0 ? slotHtml(c.id, 'th', 'height:' + b.th + 'px', '그림') : '') +
+           '<div class="tx' + (all ? ' allempty' : '') + '">' + ed('div', 't', R + 'title', c.title, '제목') + ed('div', 's', R + 'sub', c.sub, '작은 글') +
+           ed('div', 'd', R + 'link', c.link, '링크', 'link', ' data-yt="' + c.id + '"') + '</div></div>';
     });
     return h + '</div>';
   }
-  if(b.type === 'text') return '<div class="blk txt" data-sec="' + b.id + '" style="' + st + '">' + esc(b.text) + '</div>';
+  if(b.type === 'text') return '<div class="blk txt-w" data-sec="' + b.id + '" style="' + st + '">' + ed('div', 'txt', 'B:' + b.id + '.text', b.text, '글', '', ' data-multi="1"') + '</div>';
   return '';
 }
 function renderPage(){
@@ -672,10 +697,8 @@ function renderPage(){
     h += '<div class="ava-w" data-sec="avatar" style="width:' + S.avatar.size + 'px;margin-top:' + mt + 'px;margin-left:' + S.avatar.x + 'px;position:relative;z-index:1">' +
            slotHtml('avatar', 'ava', 'width:' + S.avatar.size + 'px;height:' + S.avatar.size + 'px', '사진') + '</div>';
   }
-  if(S.title.text.trim()){
-    var tmt = (S.avatar.on || S.cover.on) ? S.title.mt : top;
-    h += '<h1 class="ttl" data-sec="title" style="font-size:' + S.title.size + 'px;margin-top:' + tmt + 'px;color:' + S.title.color + '">' + esc(S.title.text) + '</h1>';
-  }
+  var tmt = (S.avatar.on || S.cover.on) ? S.title.mt : top;
+  h += '<div data-sec="title">' + ed('h1', 'ttl', 'title.text', S.title.text, '제목', '', ' style="font-size:' + S.title.size + 'px;margin-top:' + tmt + 'px;color:' + S.title.color + '"') + '</div>';
   S.blocks.forEach(function(b){ h += blockHtml(b); });
   h += '</div>';
   pg.innerHTML = h;
@@ -749,7 +772,7 @@ function sizeBoard(){
   $('board').style.width = Math.round(S.W * Z) + 'px';
   $('board').style.height = Math.round(H * Z) + 'px';
   wi.classList.toggle('real', zoomMode === 'real' && S.W > roomW);
-  $('meta').textContent = S.W + ' × ' + H + ' px · 미리보기 ' + Math.round(Z * 100) + '%';
+  $('meta').textContent = S.W + ' × ' + H + ' px · 미리보기 ' + Math.round(Z * 100) + '% · 글자를 누르면 바로 고칠 수 있어요';
 }
 function stats(){
   var H = $('pg').offsetHeight;
@@ -1002,6 +1025,63 @@ function openSection(key, scroll){
   }
 }
 
+/* ---------------- 미리보기에서 글 바로 고치기 ---------------- */
+function edVal(p){ var t = target(p); return t ? String(t[0][t[1]]) : ''; }
+function readEd(el){
+  var v = (el.innerText || '').replace(/\u00a0/g, ' ');
+  return el.getAttribute('data-multi') ? v.replace(/\n$/, '') : v.replace(/[\r\n]+/g, ' ');
+}
+function syncPanelField(p, v){
+  var inp = $('side').querySelector('[data-p="' + p + '"]');
+  if(inp && inp !== document.activeElement && 'value' in inp) inp.value = v;
+}
+function edDone(el){
+  // 보이는 모양으로 되돌린다 (태그 · 링크 도메인 · 빈 칸 표시)
+  var p = el.getAttribute('data-p'), kind = el.getAttribute('data-kind'), v = edVal(p);
+  el.innerHTML = shown(v, kind);
+  el.classList.toggle('isempty', !v.trim());
+  var tx = el.closest('.card .tx');
+  if(tx) tx.classList.toggle('allempty', ![].some.call(tx.querySelectorAll('.ed'), function(x){ return x.textContent.trim(); }));
+}
+$('pg').addEventListener('focusin', function(e){
+  var el = e.target.closest && e.target.closest('.ed'); if(!el) return;
+  el._orig = edVal(el.getAttribute('data-p'));
+  if(el.getAttribute('data-kind')){
+    // 태그·링크는 고칠 때만 원래 글(쉼표로 나눈 글, 주소 전체)을 보여 준다
+    el.textContent = el._orig;
+    var r = document.createRange(), s = window.getSelection(); r.selectNodeContents(el); r.collapse(false); s.removeAllRanges(); s.addRange(r);
+  }
+});
+$('pg').addEventListener('input', function(e){
+  var el = e.target.closest && e.target.closest('.ed'); if(!el) return;
+  var p = el.getAttribute('data-p'), v = readEd(el);
+  if(!setVal(p, v)) return;
+  el.classList.toggle('isempty', !v.trim());
+  syncPanelField(p, v); updateSums(); updateTrigger(); commitSoon();
+});
+$('pg').addEventListener('focusout', function(e){
+  var el = e.target.closest && e.target.closest('.ed'); if(!el) return;
+  edDone(el); commit(); stats();
+  var yt = el.getAttribute('data-yt'); if(yt) fetchYt(yt);
+});
+$('pg').addEventListener('keydown', function(e){
+  var el = e.target.closest && e.target.closest('.ed'); if(!el) return;
+  if(e.key === 'Enter' && !el.getAttribute('data-multi') && !e.isComposing){ e.preventDefault(); el.blur(); }
+  else if(e.key === 'Escape'){
+    // 고치기 전으로
+    var p = el.getAttribute('data-p'); setVal(p, el._orig); syncPanelField(p, el._orig); updateSums(); updateTrigger(); el.blur();
+  }
+});
+$('pg').addEventListener('paste', function(e){
+  var el = e.target.closest && e.target.closest('.ed'); if(!el) return;
+  // 글자만 붙여 넣는다 (서식·그림은 빼고)
+  e.preventDefault(); e.stopPropagation();
+  var t = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+  if(!el.getAttribute('data-multi')) t = t.replace(/[\r\n]+/g, ' ');
+  document.execCommand('insertText', false, t);
+});
+$('pg').addEventListener('drop', function(e){ if(e.target.closest && e.target.closest('.ed')){ e.preventDefault(); e.stopPropagation(); } });
+
 /* ---------------- 미리보기에서: 누르기 · 끌기 · 휠 · 놓기 · 붙여넣기 ---------------- */
 var pg = $('pg'), drag = null, hoverSlot = null;
 pg.addEventListener('pointerdown', function(e){
@@ -1070,7 +1150,7 @@ pg.addEventListener('pointerleave', function(){ hoverSlot = null; });
 })();
 document.addEventListener('paste', function(e){
   var t = e.target;
-  if(t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text'))) return;
+  if(t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text'))) return;
   var f = null;
   [].forEach.call((e.clipboardData && e.clipboardData.items) || [], function(x){ if(!f && x.kind === 'file' && /^image\//.test(x.type)) f = x.getAsFile(); });
   if(!f) return;
@@ -1093,6 +1173,7 @@ function shoot(){
   return new Promise(function(res, rej){
     if(typeof html2canvas === 'undefined'){ rej(new Error('저장 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로 고침해 주세요')); return; }
     var sc = $('scaler'), wk = $('work'), tf = sc.style.transform, st = wk.scrollTop, sl = wk.scrollLeft;
+    if(document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
     pg.classList.remove('editing'); sc.style.transform = 'none'; wk.scrollTop = 0; wk.scrollLeft = 0;
     function restore(){ pg.classList.add('editing'); sc.style.transform = tf; wk.scrollTop = st; wk.scrollLeft = sl; }
     var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
