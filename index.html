@@ -193,8 +193,8 @@
   .pg .props{font-size:calc(14px * var(--fs));}
   .pg .props .r{display:grid;grid-template-columns:var(--labw) minmax(0,1fr);align-items:center;min-height:2.43em;}
   .pg .props .r + .r{margin-top:.25em;}
-  .pg .props .k{display:flex;align-items:center;gap:.58em;color:var(--sub);min-width:0;padding-right:12px;}
-  .pg .props .k svg{width:.86em;height:.86em;flex:none;}
+  .pg .props .k{display:flex;align-items:center;gap:.5em;color:var(--sub);min-width:0;padding-right:12px;}
+  .pg .props .k svg{width:1.05em;height:1.05em;flex:none;}
   .pg .props .k span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .pg .props .v{display:flex;flex-wrap:wrap;align-items:center;gap:.43em;min-width:0;padding:.35em 0;}
   .pg .props .v .tx{line-height:1.5;}
@@ -295,6 +295,7 @@
 var $ = function(id){ return document.getElementById(id); };
 var UIKEY = 'profile-page-ui-v1';
 var IDX_KEY = 'profile-pages-v2', PAGE_KEY = 'profile-page-v2:', OLD_KEY = 'profile-page-v1';   // 목록 · 캐릭터별 페이지 · 예전(한 장) 판
+var COVER_H = 418;   // 커버 높이 (고정)
 var PALETTE = ['#c8372d','#2f6bff','#2e9b5f','#d48a1c','#8a4fd1','#e0679a','#1f1f1f','#9a9a9a'];
 var SC = 2;   // 그림 칸 캔버스 해상도 배율 (저장 배율 2배까지 선명하게)
 var FONTS = {
@@ -303,7 +304,7 @@ var FONTS = {
   kopub:{ name:'코펍 명조 라이트', css:"'KoPubBatangLight',serif" }
 };
 var TYPE_NAME = { props:'속성', divider:'구분선', image:'그림', table:'표', cards:'카드', text:'글' };
-var ICON_OPTS = [['text','≡'],['list','☰'],['status','⁘'],['diamond','◇'],['none','없음']];
+var ICON_OPTS = [['text','줄글'],['list','체크'],['status','로딩'],['diamond','태그'],['none','없음']];   // 'diamond' 는 예전 이름 그대로 두고 태그 모양으로 그린다
 var KIND_OPTS = [['text','글'],['tags','태그'],['status','둥근 태그']];
 var RATIOS = [['auto','원본'],['3:2','3:2'],['16:9','16:9'],['4:3','4:3'],['1:1','1:1'],['3:4','3:4']];
 
@@ -343,8 +344,8 @@ function defaults(){
     v:1,
     W:900, pad:78, bottom:70, fs:100, font:'pretendard', scale:2,
     bg:'#ffffff', ink:'#37352f', sub:'#787774', tag:'#eeeeeb', pill:'#f1f1ef', line:'#e9e9e7', cardline:'#e3e2e0',
-    cover:{ on:true, h:340, img:img0() },
-    avatar:{ on:true, size:104, overlap:52, rad:4, img:img0() },
+    cover:{ on:true, h:COVER_H, img:img0() },
+    avatar:{ on:true, size:104, overlap:52, x:0, rad:4, img:img0() },
     title:{ text:'가나다', size:30, mt:24, color:'#1f1f1f' },
     blocks:[ props, dv, im, tb, cd ]
   };
@@ -453,13 +454,16 @@ function allImgIds(st){
 }
 /* 'W' · 'cover.h' · 'B:블록.labw' · 'R:블록:줄.label' 같은 주소를 [객체, 이름] 으로 */
 function target(p){
-  var m = p.split('.'), f = m.pop(), head = m.join('.'), o = null;
+  var m = p.split('.'), f = m.pop(), sub = null, head, o = null;
+  if(m.length && m[m.length - 1] === 'img'){ m.pop(); sub = 'img'; }   // 'cover.img.px' 처럼 그림 위치
+  head = m.join('.');
   if(head === '') o = S;
   else if(head === 'cover' || head === 'avatar' || head === 'title') o = S[head];
   else {
     var a = head.split(':'), b = blockById(a[1]);
     if(b){ if(a[0] === 'B') o = b; else o = byId(listOf(b), a[2]); }
   }
+  if(o && sub) o = o[sub];
   return o ? [o, f] : null;
 }
 function setVal(p, raw){
@@ -587,11 +591,12 @@ function trimBars(ctx, w, h){
 /* ---------------- 페이지 그리기 ---------------- */
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function icon(kind, col){
-  var a = 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="' + col + '" stroke-width="1.4" stroke-linecap="round"';
-  if(kind === 'text') return '<svg ' + a + ' stroke-width="1.2" stroke-linecap="butt"><path d="M2.5 5.2h11M2.5 8h11M2.5 10.8h11"/></svg>';            // ≡
-  if(kind === 'list') return '<svg ' + a + ' stroke-width="1.45" stroke-linecap="butt"><path d="M2 3.6h12M2 8h12M2 12.4h12"/></svg>';               // ☰
-  if(kind === 'status') return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="' + col + '"><circle cx="8" cy="4.6" r="1.15"/><circle cx="4.6" cy="8" r="1.15"/><circle cx="11.4" cy="8" r="1.15"/><circle cx="8" cy="11.4" r="1.15"/></svg>';   // ⁘
-  if(kind === 'diamond') return '<svg ' + a + ' stroke-width="1.25" stroke-linejoin="miter"><path d="M8 1.6 14.4 8 8 14.4 1.6 8Z"/></svg>';   // ◇
+  // 슬래시페이지 속성 아이콘과 같은 모양 (24칸 기준, 선 굵기 2)
+  var a = 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  if(kind === 'text') return '<svg ' + a + '><path d="M4 6h16M4 12h16M4 18h10"/></svg>';
+  if(kind === 'list') return '<svg ' + a + '><path d="M3.5 5.5l1.5 1.5l2.5-2.5M3.5 11.5l1.5 1.5l2.5-2.5M3.5 17.5l1.5 1.5l2.5-2.5M11 6h9M11 12h9M11 18h9"/></svg>';
+  if(kind === 'status') return '<svg ' + a + '><path d="M12 6V3M16.25 7.75l2.15-2.15M18 12h3M16.25 16.25l2.15 2.15M12 18v3M7.75 16.25l-2.15 2.15M6 12H3M7.75 7.75L5.6 5.6"/></svg>';
+  if(kind === 'diamond') return '<svg ' + a + '><circle cx="7.5" cy="7.5" r="1"/><path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592-5.592a2.41 2.41 0 0 0 0-3.408l-7.71-7.71a2 2 0 0 0-1.414-.586H6a3 3 0 0 0-3 3z"/></svg>';
   return '';
 }
 function domainOf(s){
@@ -659,12 +664,12 @@ function renderPage(){
   };
   for(var k in vars) pg.style.setProperty(k, vars[k]);
   var h = '';
-  if(S.cover.on) h += '<div class="cover-w" data-sec="cover">' + slotHtml('cover', 'cover', 'height:' + S.cover.h + 'px', '커버 그림 · 눌러서 넣기') + '</div>';
+  if(S.cover.on) h += '<div class="cover-w" data-sec="cover">' + slotHtml('cover', 'cover', 'height:' + COVER_H + 'px', '커버 그림 · 눌러서 넣기') + '</div>';
   h += '<div class="body">';
   var top = S.cover.on ? 0 : 56;
   if(S.avatar.on){
     var mt = S.cover.on ? -Math.min(S.avatar.overlap, S.avatar.size) : top;
-    h += '<div class="ava-w" data-sec="avatar" style="width:' + S.avatar.size + 'px;margin-top:' + mt + 'px;position:relative;z-index:1">' +
+    h += '<div class="ava-w" data-sec="avatar" style="width:' + S.avatar.size + 'px;margin-top:' + mt + 'px;margin-left:' + S.avatar.x + 'px;position:relative;z-index:1">' +
            slotHtml('avatar', 'ava', 'width:' + S.avatar.size + 'px;height:' + S.avatar.size + 'px', '사진') + '</div>';
   }
   if(S.title.text.trim()){
@@ -797,6 +802,7 @@ function sel(p, opts, cur, cls, re){
 function color(p, label, val){
   return '<div class="fld"><div class="flab">' + label + '</div><label class="color"><input type="color" data-p="' + p + '" value="' + val + '"><span>' + val.toUpperCase() + '</span></label></div>';
 }
+function slotPath(key){ return (key === 'cover' || key === 'avatar') ? key : 'B:' + key; }
 function slotCtl(key){
   var o = slotOf(key), im = o && o.img.id && IMG[o.img.id];
   return '<div class="slotc"><button class="sth" type="button" data-a="pick" data-slot="' + key + '">' + (im ? '<img alt="" src="' + im.src + '">' : '') +
@@ -804,7 +810,11 @@ function slotCtl(key){
     '<button class="mini" type="button" data-a="pick" data-slot="' + key + '">그림 고르기</button>' +
     (im ? '<button class="mini" type="button" data-a="resetimg" data-slot="' + key + '">위치·확대 처음대로</button>' +
           '<button class="mini danger" type="button" data-a="clearimg" data-slot="' + key + '">빼기</button>' : '') +
-    '</div></div>';
+    '</div></div>' +
+    (im ? rng(slotPath(key) + '.img.px', '그림 가로 위치', 0, 100, 1, Math.round(o.img.px), '', '왼쪽 ↔ 오른쪽') +
+          rng(slotPath(key) + '.img.py', '그림 세로 위치', 0, 100, 1, Math.round(o.img.py), '', '위 ↔ 아래') +
+          rng(slotPath(key) + '.img.zoom', '그림 확대', 100, 400, 1, Math.round(o.img.zoom), '%') +
+          '<p class="tip" style="margin:-4px 2px 12px">칸에 꽉 맞는 쪽은 확대해야 움직여요.</p>' : '');
 }
 var DRAG_TIP = '<p class="tip">오른쪽 미리보기에서 그림을 끌면 보이는 곳이, 휠을 굴리면 확대가 바뀌어요. 그림 위에 마우스를 올리고 <b>Ctrl+V</b>로 붙여 넣어도 돼요.</p>';
 function pad2(n){ return (n < 10 ? '0' : '') + n; }
@@ -879,7 +889,7 @@ function blockPanel(b, i){
 }
 function sumOf(key){
   var o, n;
-  if(key === 'cover') return S.cover.on ? (S.cover.img.id ? '1/1' : '0/1') + ' · ' + S.cover.h + 'px' : '숨김';
+  if(key === 'cover') return S.cover.on ? (S.cover.img.id ? '1/1' : '0/1') : '숨김';
   if(key === 'avatar') return S.avatar.on ? (S.avatar.img.id ? '1/1' : '0/1') + ' · ' + S.avatar.size + 'px' : '숨김';
   if(key === 'title') return S.title.text.trim() || '비어 있음';
   if(key === 'look') return S.W + 'px · ' + (FONTS[S.font] || FONTS.pretendard).name;
@@ -895,9 +905,10 @@ function sumOf(key){
 function updateSums(){ [].forEach.call($('side').querySelectorAll('[data-sum]'), function(el){ el.textContent = sumOf(el.getAttribute('data-sum')); }); }
 function renderPanel(){
   var side = $('side'), st = side.scrollTop, h = '';
-  h += acc('cover', '커버', sumOf('cover'), chk('cover.on', '커버 보이기', S.cover.on) + (S.cover.on ? slotCtl('cover') + rng('cover.h', '높이', 80, 900, 1, S.cover.h, 'px') + DRAG_TIP : ''));
+  h += acc('cover', '커버', sumOf('cover'), chk('cover.on', '커버 보이기', S.cover.on) + (S.cover.on ? slotCtl('cover') + DRAG_TIP : ''));
   h += acc('avatar', '프로필 사진', sumOf('avatar'), chk('avatar.on', '프로필 사진 보이기', S.avatar.on) + (S.avatar.on ? slotCtl('avatar') +
-        rng('avatar.size', '크기', 40, 300, 1, S.avatar.size, 'px') + (S.cover.on ? rng('avatar.overlap', '커버와 겹치기', 0, 300, 1, S.avatar.overlap, 'px') : '') +
+        rng('avatar.size', '크기', 40, 300, 1, S.avatar.size, 'px') + (S.cover.on ? rng('avatar.overlap', '커버와 겹치기', 0, 300, 1, S.avatar.overlap, 'px', '위 ↔ 아래') : '') +
+        rng('avatar.x', '가로 위치', -S.pad, Math.max(0, S.W - S.pad - S.avatar.size), 1, S.avatar.x, 'px', '왼쪽 ↔ 오른쪽') +
         rng('avatar.rad', '모서리 둥글기', 0, 150, 1, S.avatar.rad, 'px', '크기의 절반이면 동그라미') + DRAG_TIP : ''));
   h += acc('title', '제목', sumOf('title'), txt('title.text', '', S.title.text, '제목') + rng('title.size', '크기', 14, 80, 1, S.title.size, 'px') + rng('title.mt', '위 간격', 0, 120, 1, S.title.mt, 'px') +
         '<div class="grid2">' + color('title.color', '제목 색', S.title.color) + '</div>');
@@ -956,7 +967,7 @@ function doAction(act, el){
   var key = el.getAttribute('data-slot'), bid = el.getAttribute('data-b'), rid = el.getAttribute('data-r');
   var b = bid ? blockById(bid) : null, o;
   if(act === 'pick'){ pick(key); return; }
-  if(act === 'resetimg'){ o = slotOf(key); if(o){ o.img.zoom = 100; o.img.px = 50; o.img.py = 50; redrawSlot(key); commit(); } return; }
+  if(act === 'resetimg'){ o = slotOf(key); if(o){ o.img.zoom = 100; o.img.px = 50; o.img.py = 50; redrawSlot(key); commit(); renderPanel(); } return; }
   if(act === 'clearimg'){ o = slotOf(key); if(o){ o.img = img0(); renderPage(); renderPanel(); commit(); } return; }
   if(act === 'add'){
     var nb = newBlock(el.getAttribute('data-t')); S.blocks.push(nb); uiOpen[nb.id] = true;
@@ -1021,7 +1032,7 @@ function endDrag(){
   if(!drag) return;
   var d = drag; drag = null;
   if(d.el) d.el.classList.remove('grab');
-  if(d.moved){ if(d.o) commit(); return; }
+  if(d.moved){ if(d.o){ commit(); renderPanel(); } return; }
   if(d.slot){ var o = slotOf(d.slot); if(o && !o.img.id){ pick(d.slot); } }
   if(d.sec) openSection(d.sec, true);
 }
@@ -1034,12 +1045,12 @@ pg.addEventListener('wheel', function(e){
   e.preventDefault();
   o.img.zoom = Math.max(100, Math.min(400, Math.round(o.img.zoom * (e.deltaY < 0 ? 1.06 : 1 / 1.06))));
   drawSlot(sl);
-  clearTimeout(wheelT); wheelT = setTimeout(commit, 400);
+  clearTimeout(wheelT); wheelT = setTimeout(function(){ commit(); renderPanel(); }, 400);
 }, { passive:false });
 pg.addEventListener('dblclick', function(e){
   var sl = e.target.closest('.slot'); if(!sl) return;
   var o = slotOf(sl.getAttribute('data-slot')); if(!o || !o.img.id) return;
-  o.img.zoom = 100; o.img.px = 50; o.img.py = 50; drawSlot(sl); commit();
+  o.img.zoom = 100; o.img.px = 50; o.img.py = 50; drawSlot(sl); commit(); renderPanel();
 });
 pg.addEventListener('pointerover', function(e){ var sl = e.target.closest('.slot'); hoverSlot = sl ? sl.getAttribute('data-slot') : null; });
 pg.addEventListener('pointerleave', function(){ hoverSlot = null; });
