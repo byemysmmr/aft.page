@@ -202,7 +202,7 @@
 
   /* ================= 프로필 페이지 (저장되는 부분) ================= */
   .pg{position:relative;width:var(--W);background:var(--bg);color:var(--ink-p);font-family:var(--pf);line-height:1.5;
-    padding-bottom:var(--pb);overflow:hidden;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere;}
+    padding-bottom:var(--pb);overflow:hidden;-webkit-font-smoothing:antialiased;word-break:normal;overflow-wrap:anywhere;}   /* 슬래시페이지와 같은 줄바꿈 (한글은 글자 단위) */
   .pg .body{padding:0 var(--pad);}
   .pg .slot{position:relative;overflow:hidden;}
   .pg .slot canvas{display:block;width:100%;height:100%;}
@@ -226,8 +226,9 @@
   .pg .div{height:1px;background:var(--line-p);}
 
   /* 표: 슬래시페이지의 '열 나누기'와 같게 — 열 사이 13px, 열마다 안쪽 여백 15px, 이름은 800 굵기 */
-  .pg .tbl{display:grid;column-gap:13px;padding:15px 0;font-size:calc(16px * var(--fs));}
-  .pg .tbl .k,.pg .tbl .v{padding:.375em 15px;line-height:1.5;min-width:0;}
+  .pg .tbl{display:flex;align-items:flex-start;column-gap:13px;font-size:calc(16px * var(--fs));}
+  .pg .tbl .col{flex:none;padding:15px;min-width:0;}
+  .pg .tbl .k,.pg .tbl .v{padding:.325em 0;line-height:1.6;min-height:calc(1.6em + .65em);}
   .pg .tbl .k{font-weight:800;}
 
   .pg .cards{display:grid;}
@@ -691,15 +692,18 @@ function blockHtml(b){
     return '<div class="blk imgb" data-sec="' + b.id + '" style="' + st + '">' + slotHtml(b.id, '', 'height:' + ih + 'px', '그림') + '</div>';
   }
   if(b.type === 'table'){
-    // 열(이름 · 내용 · 이름 · 내용 …)을 비율대로 나눈다. 같은 줄의 칸은 높이를 맞춘다
-    var cols = [];
-    for(var i = 0; i < b.cols * 2; i++) cols.push('minmax(0,' + Math.max(0.5, b['w' + i]) + 'fr)');
-    h = '<div class="blk tbl" data-sec="' + b.id + '" style="' + st + 'grid-template-columns:' + cols.join(' ') + '">';
+    // 슬래시페이지 '열 나누기'와 같은 구조: 이름 열 · 내용 열 · 이름 열 · 내용 열을 각각 따로 위에서부터 쌓는다.
+    // 열 너비 = 안쪽 여백 30px + (남는 폭 × 비율). 남는 폭 = 전체 폭 − 열 사이(13px) − 열마다 여백 30px
+    var n = b.cols * 2, sum = 0, ws = [], cols = [];
+    for(var i = 0; i < n; i++){ ws.push(Math.max(0.5, b['w' + i])); sum += ws[i]; cols.push(''); }
+    var free = Math.max(0, cw - 13 * (n - 1) - 30 * n);
     b.rows.forEach(function(r, j){
-      var c = 1 + (j % b.cols) * 2, row = Math.floor(j / b.cols) + 1, R = 'R:' + b.id + ':' + r.id + '.';
-      h += ed('div', 'k', R + 'label', r.label, '이름', '', ' style="grid-area:' + row + '/' + c + '"') +
-           ed('div', 'v', R + 'value', r.value, '내용', '', ' style="grid-area:' + row + '/' + (c + 1) + '"');
+      var c = (j % b.cols) * 2, R = 'R:' + b.id + ':' + r.id + '.';
+      cols[c] += ed('div', 'k', R + 'label', r.label, '이름');
+      cols[c + 1] += ed('div', 'v', R + 'value', r.value, '내용');
     });
+    h = '<div class="blk tbl" data-sec="' + b.id + '" style="' + st + '">';
+    cols.forEach(function(x, i){ h += '<div class="col" style="width:' + (30 + free * ws[i] / sum).toFixed(2) + 'px">' + x + '</div>'; });
     return h + '</div>';
   }
   if(b.type === 'cards'){
