@@ -225,15 +225,17 @@
 
   .pg .div{height:1px;background:var(--line-p);}
 
-  .pg .tbl{display:grid;font-size:calc(16px * var(--fs));}
-  .pg .tbl .k,.pg .tbl .v{padding:.375em 12px .375em 0;line-height:1.5;min-width:0;}
-  .pg .tbl .k{font-weight:700;}
+  /* 표: 슬래시페이지의 '열 나누기'와 같게 — 열 사이 13px, 열마다 안쪽 여백 15px, 이름은 800 굵기 */
+  .pg .tbl{display:grid;column-gap:13px;padding:15px 0;font-size:calc(16px * var(--fs));}
+  .pg .tbl .k,.pg .tbl .v{padding:.375em 15px;line-height:1.5;min-width:0;}
+  .pg .tbl .k{font-weight:800;}
 
   .pg .cards{display:grid;}
   .pg .card{border:1px solid var(--cardline);border-radius:3px;overflow:hidden;background:var(--bg);min-width:0;}
   .pg .card .tx{padding:16px 18px 18px;}
   .pg .card .t{font-size:calc(15px * var(--fs));line-height:1.47;font-weight:500;}
-  .pg .card .s{margin-top:4px;font-size:calc(15px * var(--fs));line-height:1.47;color:var(--sub);}
+  .pg .card .s{margin-top:4px;font-size:calc(14px * var(--fs));line-height:1.5;color:var(--sub);}
+  .pg .crumb{font-size:calc(14px * var(--fs));font-weight:500;line-height:20px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .pg .card .d{margin-top:14px;font-size:calc(13px * var(--fs));line-height:1.54;color:var(--sub);}
   .pg .card .t,.pg .card .s,.pg .card .d{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .pg .card .tx > :first-child{margin-top:0;}
@@ -353,12 +355,15 @@ function newRow(t){
   if(t === 'table') return { id:nid('r'), label:'항목', value:'' };
   return { id:nid('c'), title:'', sub:'', link:'', img:img0() };
 }
+/* 표의 열 너비(비율). 슬래시페이지 '열 나누기'의 비율과 같은 뜻 — 2열은 실제 페이지 값 0.13 / 0.47 / 0.11 / 0.289 */
+var COL_DEF = { 1:[20, 80], 2:[13, 47, 11, 28.9], 3:[10, 23, 10, 23, 10, 23] };
+function colWidths(b){ var d = COL_DEF[b.cols] || COL_DEF[2]; for(var i = 0; i < 6; i++) b['w' + i] = d[i] != null ? d[i] : 10; }
 function newBlock(t){
   var b = { id:nid('b'), type:t, mt:24 };
   if(t === 'props'){ b.labw = 170; b.rows = [newRow('props')]; }
   else if(t === 'image'){ b.ratio = 'auto'; b.rad = 4; b.img = img0(); }
-  else if(t === 'table'){ b.cols = 2; b.labw = 116; b.indent = 16; b.cgap = 24; b.rows = [newRow('table'), newRow('table')]; }
-  else if(t === 'cards'){ b.cols = 2; b.th = 122; b.fit = 'contain'; b.items = [newRow('cards')]; }
+  else if(t === 'table'){ b.cols = 2; colWidths(b); b.rows = [newRow('table'), newRow('table')]; }
+  else if(t === 'cards'){ b.cols = 2; b.thumb = true; b.fit = 'contain'; b.items = [newRow('cards')]; }
   else if(t === 'text'){ b.text = ''; }
   return b;
 }
@@ -371,18 +376,18 @@ function defaults(){
                  P('status','Release','status','가나'), P('diamond','Lore Keyword','tags','가나 다라, 마바사 아자') ];
   var dv = newBlock('divider'); dv.mt = 20;
   var im = newBlock('image'); im.mt = 16;
-  var tb = newBlock('table'); tb.mt = 34;
+  var tb = newBlock('table'); tb.mt = 19;
   tb.rows = [ T('본명','가나다 라마바'), T('성별','가나'), T('연령','가나'), T('국적','가나다'), T('혈액형','가나'),
               T('신장','가나다'), T('소속','가나'), T('생일','가나'), T('포지션','가나다라'), T('편제','가나다라마') ];
-  var cd = newBlock('cards'); cd.mt = 28;
+  var cd = newBlock('cards'); cd.mt = 13;
   cd.items = [ C('가나다라','마바사','youtu.be'), C('가나다라','마바사','youtu.be') ];
   return {
     v:1,
     W:900, pad:78, bottom:70, fs:100, font:'pretendard', scale:2,
     bg:'#ffffff', ink:'#37352f', sub:'#787774', tag:'#eeeeeb', pill:'#f1f1ef', line:'#e9e9e7', cardline:'#e3e2e0',
     cover:{ on:true, h:COVER_H, img:img0() },
-    avatar:{ on:true, size:104, overlap:52, x:0, rad:4, img:img0() },
-    title:{ text:'가나다', size:30, mt:24, color:'#1f1f1f' },
+    avatar:{ on:true, size:100, overlap:50, x:0, rad:20, img:img0() },
+    title:{ text:'가나다', size:30, mt:24, color:'#1f1f1f', crumb:'' },
     blocks:[ props, dv, im, tb, cd ]
   };
 }
@@ -411,11 +416,18 @@ function adopt(d){
   if(!d || typeof d !== 'object') return n;
   var blocks = n.blocks; n.blocks = [];
   copyLike(n, d);
+  // 프로필 사진이 예전 기본값(104 · 둥글기 4 · 겹치기 52) 그대로면 실제 페이지 값(100 · 20 · 50)으로
+  if(d.avatar && d.avatar.size === 104 && d.avatar.rad === 4 && d.avatar.overlap === 52){ n.avatar.size = 100; n.avatar.rad = 20; n.avatar.overlap = 50; }
   if(Array.isArray(d.blocks)){
+    var shiftNext = false;
     d.blocks.forEach(function(b){
       if(!b || !TYPE_NAME[b.type]) return;
       var nb = copyLike(newBlock(b.type), b), key = b.type === 'cards' ? 'items' : 'rows';
       if(nb[key] && Array.isArray(b[key])) nb[key] = b[key].map(function(r){ return copyLike(newRow(b.type), r); });
+      if(shiftNext){ nb.mt = Math.max(0, nb.mt - 15); shiftNext = false; }
+      // 예전 표(이름 칸 너비 · 들여쓰기)는 열 비율로 바꾸고, 새로 생긴 위아래 15px 만큼 간격을 줄여 자리를 그대로 둔다
+      if(b.type === 'table' && typeof b.w0 !== 'number'){ colWidths(nb); nb.mt = Math.max(0, nb.mt - 15); shiftNext = true; }
+      if(b.type === 'cards' && typeof b.thumb !== 'boolean') nb.thumb = !(typeof b.th === 'number' && b.th <= 0);
       n.blocks.push(nb);
     });
   } else n.blocks = blocks;
@@ -679,12 +691,12 @@ function blockHtml(b){
     return '<div class="blk imgb" data-sec="' + b.id + '" style="' + st + '">' + slotHtml(b.id, '', 'height:' + ih + 'px', '그림') + '</div>';
   }
   if(b.type === 'table'){
-    // 짝(이름+내용) 사이에 빈 줄을 하나 끼워 넣고, 칸마다 자리를 직접 정한다
-    var cols = '';
-    for(var i = 0; i < b.cols; i++) cols += (i ? ' ' + b.cgap + 'px' : '') + ' ' + b.labw + 'px minmax(0,1fr)';
-    h = '<div class="blk tbl" data-sec="' + b.id + '" style="' + st + 'padding-left:' + b.indent + 'px;grid-template-columns:' + cols + '">';
+    // 열(이름 · 내용 · 이름 · 내용 …)을 비율대로 나눈다. 같은 줄의 칸은 높이를 맞춘다
+    var cols = [];
+    for(var i = 0; i < b.cols * 2; i++) cols.push('minmax(0,' + Math.max(0.5, b['w' + i]) + 'fr)');
+    h = '<div class="blk tbl" data-sec="' + b.id + '" style="' + st + 'grid-template-columns:' + cols.join(' ') + '">';
     b.rows.forEach(function(r, j){
-      var c = 1 + (j % b.cols) * 3, row = Math.floor(j / b.cols) + 1, R = 'R:' + b.id + ':' + r.id + '.';
+      var c = 1 + (j % b.cols) * 2, row = Math.floor(j / b.cols) + 1, R = 'R:' + b.id + ':' + r.id + '.';
       h += ed('div', 'k', R + 'label', r.label, '이름', '', ' style="grid-area:' + row + '/' + c + '"') +
            ed('div', 'v', R + 'value', r.value, '내용', '', ' style="grid-area:' + row + '/' + (c + 1) + '"');
     });
@@ -692,9 +704,11 @@ function blockHtml(b){
   }
   if(b.type === 'cards'){
     h = '<div class="blk cards" data-sec="' + b.id + '" style="' + st + 'grid-template-columns:repeat(' + b.cols + ',minmax(0,1fr));gap:10px">';
+    // 카드 그림은 슬래시페이지처럼 3:1 (최대 330px)
+    var thH = Math.min(330, Math.round(((cw - 10 * (b.cols - 1)) / b.cols - 2) / 3));
     b.items.forEach(function(c){
       var R = 'R:' + b.id + ':' + c.id + '.', all = !(c.title.trim() || c.sub.trim() || domainOf(c.link));
-      h += '<div class="card">' + (b.th > 0 ? slotHtml(c.id, 'th', 'height:' + b.th + 'px', '그림') : '') +
+      h += '<div class="card">' + (b.thumb ? slotHtml(c.id, 'th', 'height:' + thH + 'px', '그림') : '') +
            '<div class="tx' + (all ? ' allempty' : '') + '">' + ed('div', 't', R + 'title', c.title, '제목') + ed('div', 's', R + 'sub', c.sub, '작은 글') +
            ed('div', 'd', R + 'link', c.link, '링크', 'link', ' data-yt="' + c.id + '"') + '</div></div>';
     });
@@ -720,7 +734,9 @@ function renderPage(){
            slotHtml('avatar', 'ava', 'width:' + S.avatar.size + 'px;height:' + S.avatar.size + 'px', '사진') + '</div>';
   }
   var tmt = (S.avatar.on || S.cover.on) ? S.title.mt : top;
-  h += '<div data-sec="title">' + ed('h1', 'ttl', 'title.text', S.title.text, '제목', '', ' style="font-size:' + S.title.size + 'px;margin-top:' + tmt + 'px;color:' + S.title.color + '"') + '</div>';
+  var crumb = S.title.crumb.trim();
+  h += '<div data-sec="title">' + (crumb ? ed('div', 'crumb', 'title.crumb', S.title.crumb, '', '', ' style="margin-top:' + tmt + 'px"') : '') +
+       ed('h1', 'ttl', 'title.text', S.title.text, '제목', '', ' style="font-size:' + S.title.size + 'px;margin-top:' + (crumb ? 4 : tmt) + 'px;color:' + S.title.color + '"') + '</div>';
   S.blocks.forEach(function(b){ h += blockHtml(b); });
   h += '</div>';
   pg.innerHTML = h;
@@ -900,8 +916,9 @@ function blockPanel(b, i){
            '<input class="ti" type="text" data-p="' + R + 'value" value="' + esc(r.value) + '" placeholder="내용">' + itemBtns(b, r, j, b.rows.length, true) + '</div></div>';
     });
     h += '</div><button class="add" type="button" data-a="itAdd" data-b="' + b.id + '">+ 칸 추가</button><div style="height:14px"></div>';
-    h += seg(P + 'cols', [[1,'1열'],[2,'2열'],[3,'3열']], b.cols, '열') + rng(P + 'labw', '이름 칸 너비', 40, 300, 1, b.labw, 'px') +
-         rng(P + 'indent', '왼쪽 들여쓰기', 0, 80, 1, b.indent, 'px') + (b.cols > 1 ? rng(P + 'cgap', '짝 사이 간격', 0, 120, 1, b.cgap, 'px') : '');
+    h += seg(P + 'cols', [[1,'1열'],[2,'2열'],[3,'3열']], b.cols, '열');
+    for(var wi = 0; wi < b.cols * 2; wi++)
+      h += rng(P + 'w' + wi, (wi % 2 ? '내용 ' : '이름 ') + (Math.floor(wi / 2) + 1) + ' 너비', 2, 80, 0.1, b['w' + wi], '');
   }
   else if(b.type === 'cards'){
     h += '<div class="items">';
@@ -919,7 +936,7 @@ function blockPanel(b, i){
     h += '<div style="height:16px"></div>';
     h += seg(P + 'cols', [[1,'1열'],[2,'2열'],[3,'3열']], b.cols, '열') +
          seg(P + 'fit', [['contain','전체 보이기'],['cover','꽉 채우기']], b.fit, '그림 넣는 방식') +
-         rng(P + 'th', '그림 높이', 0, 400, 1, b.th, 'px');
+         chk(P + 'thumb', '그림 보이기', b.thumb);
   }
   else if(b.type === 'text'){
     h += '<div class="fld"><textarea class="ta" data-p="' + P + 'text" placeholder="글">' + esc(b.text) + '</textarea></div>';
@@ -955,7 +972,7 @@ function renderPanel(){
         rng('avatar.size', '크기', 40, 300, 1, S.avatar.size, 'px') + (S.cover.on ? rng('avatar.overlap', '커버와 겹치기', 0, 300, 1, S.avatar.overlap, 'px', '위 ↔ 아래') : '') +
         rng('avatar.x', '가로 위치', -S.pad, Math.max(0, S.W - S.pad - S.avatar.size), 1, S.avatar.x, 'px', '왼쪽 ↔ 오른쪽') +
         rng('avatar.rad', '모서리 둥글기', 0, 150, 1, S.avatar.rad, 'px') + DRAG_TIP : ''));
-  h += acc('title', '제목', sumOf('title'), txt('title.text', '', S.title.text, '제목') + rng('title.size', '크기', 14, 80, 1, S.title.size, 'px') + rng('title.mt', '위 간격', 0, 120, 1, S.title.mt, 'px') +
+  h += acc('title', '제목', sumOf('title'), txt('title.text', '', S.title.text, '제목') + txt('title.crumb', '제목 위 작은 글', S.title.crumb, '상위 페이지') + rng('title.size', '크기', 14, 80, 1, S.title.size, 'px') + rng('title.mt', '위 간격', 0, 120, 1, S.title.mt, 'px') +
         '<div class="grid2">' + color('title.color', '제목 색', S.title.color) + '</div>');
   S.blocks.forEach(function(b, i){ h += acc(b.id, TYPE_NAME[b.type], sumOf(b.id), blockPanel(b, i)); });
   h += '<div class="addbar"><div class="flab">블록 추가</div><div class="g">' +
@@ -998,7 +1015,8 @@ side.addEventListener('click', function(e){
   if(h){ var sec = h.parentNode, k = sec.getAttribute('data-acc'); sec.classList.toggle('open'); uiOpen[k] = sec.classList.contains('open'); saveUi(); return; }
   var sb = e.target.closest('.seg[data-p] button');
   if(sb){
-    var sg = sb.parentNode; setVal(sg.getAttribute('data-p'), sb.getAttribute('data-v'));
+    var sg = sb.parentNode, sp = sg.getAttribute('data-p'); setVal(sp, sb.getAttribute('data-v'));
+    var cm = sp.match(/^B:(.+)\.cols$/), cb = cm && blockById(cm[1]); if(cb && cb.type === 'table') colWidths(cb);
     [].forEach.call(sg.querySelectorAll('button'), function(x){ x.setAttribute('aria-pressed', x === sb ? 'true' : 'false'); });
     renderPage(); updateSums();
     renderPanel();
